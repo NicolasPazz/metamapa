@@ -91,15 +91,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
     
-    /**
-     * Obtiene la dirección IP remota considerando X-Forwarded-For header
-     */
-    private String getRemoteAddress(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-            return xForwardedFor.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
+    private boolean tieneTokenInterno(HttpServletRequest request) {
+        String token = System.getenv("INTERNAL_API_TOKEN");
+        String recibido = request.getHeader("X-Internal-Token");
+        return token != null && !token.isBlank() && recibido != null
+            && java.security.MessageDigest.isEqual(token.getBytes(), recibido.getBytes());
     }
     
     /**
@@ -107,7 +103,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
      * Permite llamadas service-to-service sin autenticación JWT
      */
     private boolean isInternalServiceRequest(HttpServletRequest request) {
-        String address = getRemoteAddress(request);
+        if (tieneTokenInterno(request)) {
+            return true;
+        }
+        // X-Forwarded-For lo puede fijar el cliente: un request que pasó por un proxy no es interno
+        if (request.getHeader("X-Forwarded-For") != null) {
+            return false;
+        }
+        String address = request.getRemoteAddr();
         if (address == null || address.isEmpty()) {
             return false;
         }
