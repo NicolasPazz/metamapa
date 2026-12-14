@@ -63,9 +63,9 @@ public class OriginFilter extends OncePerRequestFilter {
     }
 
     private String getRemoteAddress(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-            return xForwardedFor.split(",")[0].trim();
+        // X-Forwarded-For lo puede fijar el cliente: un request que pasó por un proxy no es de origen interno
+        if (request.getHeader("X-Forwarded-For") != null) {
+            return null;
         }
         return request.getRemoteAddr();
     }
